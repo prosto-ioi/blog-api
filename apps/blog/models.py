@@ -29,6 +29,7 @@ class Tag(models.Model):
     
 class Post(models.Model):
     class Status(models.TextChoices):
+        SCHEDULED = 'scheduled', _('Scheduled')
         DRAFT = "draft", _("Draft")
         PUBLISHED = "published", _("Published")
 
@@ -39,6 +40,7 @@ class Post(models.Model):
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
     tags = models.ManyToManyField(Tag, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    publish_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -53,3 +55,6 @@ class Comment(models.Model):
 
     def __str__(self):
         return f"Comment by {self.author} on {self.post}"
+    
+
+
