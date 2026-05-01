@@ -1,9 +1,18 @@
 from pathlib import Path
+
 from .conf import (
-    SECRET_KEY, DEBUG, ALLOWED_HOSTS,
-    DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT,
+    ALLOWED_HOSTS,
+    CELERY_BROKER_URL,
+    DB_HOST,
+    DB_NAME,
+    DB_PASSWORD,
+    DB_PORT,
+    DB_USER,
+    DEBUG,
     REDIS_URL,
+    SECRET_KEY,
 )
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -23,16 +32,19 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'drf_spectacular',
+    'channels',
 
     'apps.users',
     'apps.blog',
     'apps.core',
+    'apps.common',
+    'apps.notifications',
 ]
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Blog API',
-    'DESCRIPTION': 'REST API for block with JWT, Redis, i18n',
-    'VERSION': '1.0.0', 
+    'DESCRIPTION': 'REST API for blog with JWT, Redis, i18n, WebSockets, Celery',
+    'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
 }
 
@@ -45,7 +57,6 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'apps.common.middleware.RequestLogMiddleware',
     'apps.core.middleware.LanguageAndTimezoneMiddleware',
-
 ]
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
@@ -65,9 +76,9 @@ TEMPLATES = [
         },
     },
 ]
-
 TEMPLATES[0]['DIRS'] = [BASE_DIR / 'templates']
 
+ASGI_APPLICATION = 'settings.asgi.application'
 WSGI_APPLICATION = 'settings.wsgi.application'
 
 DATABASES = {
@@ -90,12 +101,12 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': (
+        'rest_framework.pagination.PageNumberPagination'
+    ),
     'PAGE_SIZE': 10,
-
     'EXCEPTION_HANDLER': 'apps.common.utils.custom_exception_handler',
-
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema', 
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 CACHES = {
@@ -104,25 +115,41 @@ CACHES = {
         'LOCATION': REDIS_URL,
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-        }
+        },
     }
 }
 
 REDIS_URL = REDIS_URL
 
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [REDIS_URL],
+        },
+    },
+}
+
+CELERY_BROKER_URL = CELERY_BROKER_URL
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'UTC'
+
 LANGUAGE_CODE = 'en'
 LANGUAGES = [
-    ('en', 'English'), 
+    ('en', 'English'),
     ('ru', 'Russian'),
     ('kk', 'Kazakh'),
 ]
 TIME_ZONE = 'UTC'
 USE_I18N = True
-USE_I10N = True
 USE_TZ = True
-LOCALE_PATHS = [BASE_DIR/'locale']
+LOCALE_PATHS = [BASE_DIR / 'locale']
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 LOGGING = {
@@ -136,11 +163,6 @@ LOGGING = {
         'verbose': {
             'format': '{asctime} {levelname} {name} {module} {message}',
             'style': '{',
-        },
-    },
-    'filters': {
-        'require_debug_true': {
-            '()': 'django.utils.log.RequireDebugTrue',
         },
     },
     'handlers': {
@@ -157,15 +179,6 @@ LOGGING = {
             'backupCount': 3,
             'formatter': 'verbose',
         },
-        'debug_file': {
-            'level': 'DEBUG',
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': BASE_DIR / 'logs' / 'debug_requests.log',
-            'maxBytes': 1024 * 1024 * 5,
-            'backupCount': 2,
-            'formatter': 'verbose',
-            'filters': ['require_debug_true'],
-        },
     },
     'loggers': {
         'apps.users': {
@@ -178,8 +191,13 @@ LOGGING = {
             'level': 'DEBUG',
             'propagate': False,
         },
+        'apps.notifications': {
+            'handlers': ['console', 'file'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
         'django.request': {
-            'handlers': ['file', 'debug_file'],
+            'handlers': ['file'],
             'level': 'WARNING',
             'propagate': False,
         },
