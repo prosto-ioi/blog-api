@@ -12,10 +12,11 @@ RUN pip install --no-cache-dir -r requirements/prod.txt
 
 COPY . .
 
-RUN mkdir -p logs staticfiles \
+RUN chmod +x scripts/entrypoint.sh \
+    && mkdir -p logs staticfiles \
     && chown -R appuser:appuser /app
 
 USER appuser
 
-ENTRYPOINT ["scripts/entrypoint.sh"]
+ENTRYPOINT ["/bin/bash", "/app/scripts/entrypoint.sh"]
 CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "settings.asgi:application"]
